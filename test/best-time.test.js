@@ -23,6 +23,7 @@ function createProgram({ enabled = true, entries = [{ difficulty: 'Expert', time
   const game = vm.runInContext('Object.create(Game.prototype)', context);
   Object.assign(program, {
     bestTimeMode: { checked: enabled },
+    noGuessing: { checked: false },
     bestTimeBadge: {},
     leaderboard: entries,
     currentDifficulty: 'Expert',
@@ -125,10 +126,13 @@ test('a winning click at the cutoff is blocked before the next interval tick', (
 
 test('Best Time Mode persists and old settings default to disabled', () => {
   const { program } = createProgram();
+  program.noGuessing.checked = true;
   program.saveSettings();
   program.bestTimeMode.checked = false;
+  program.noGuessing.checked = false;
   program.restoreSettings();
   assert.equal(program.bestTimeMode.checked, true);
+  assert.equal(program.noGuessing.checked, true);
 
   delete program.bestTimeMode.checked;
   program.saveSettings();

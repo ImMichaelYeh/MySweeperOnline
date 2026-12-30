@@ -23,6 +23,8 @@ function createProgram(navigator = {}) {
     minefieldHeight: 2,
     mines: 1,
     leaderboard: [],
+    noGuessing: { checked: false },
+    generationStatus: {},
     shareResult: {},
     copyStatus: {},
     shareText: { focus() { this.focused = true; }, select() { this.selected = true; } },

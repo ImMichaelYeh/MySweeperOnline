@@ -29,6 +29,7 @@
   <main class="site-content">
     <section class="game-hero" data-position="center">
       <p id="best-time-badge" class="best-time-badge" role="status" hidden></p>
+      <p id="generation-status" role="status" aria-live="polite"></p>
       <section class="game-frame" aria-label="MySweeper">
         <header class="controls">
           <output id="flags" class="counter" aria-label="Flags remaining">000</output>
@@ -80,6 +81,7 @@
             </div>
             <label class="best-time-mode"><input id="best-time-mode" type="checkbox"
                 title="End the game when the timer reaches your best saved time for this difficulty. No limit until your first win."> Best Time Mode</label>
+            <label class="no-guessing"><input id="no-guessing" type="checkbox"> No Guessing</label>
             <button id="new-game" type="button">New Game</button>
           </div>
         </details>
