@@ -26,20 +26,20 @@ class Tile {
   click(deferWin = false) {
     if (this.gameInstance.getIsGameOver() || this.isRevealed || this.isFlagged) return;
 
-    this.isRevealed = true;
-    this.programInstance.markTileForRender(this);
-
-    if (this.isMine) {
-      this.gameInstance.gameOver(false);
-      return;
-    }
-
-    this.gameInstance.subtractSafeCell();
-
-    if (this.numberMinesSurrounding === 0) {
-      for (const tile of this.getSurroundingTiles()) {
-        if (tile && tile !== this && !tile.isFlagged && !tile.isRevealed) {
-          tile.click(deferWin);
+    const pending = [this];
+    while (pending.length) {
+      const tile = pending.pop();
+      if (tile.isRevealed || tile.isFlagged) continue;
+      tile.isRevealed = true;
+      this.programInstance.markTileForRender(tile);
+      if (tile.isMine) {
+        this.gameInstance.gameOver(false);
+        return;
+      }
+      this.gameInstance.subtractSafeCell();
+      if (tile.numberMinesSurrounding === 0) {
+        for (const neighbor of tile.getSurroundingTiles()) {
+          if (neighbor && !neighbor.isFlagged && !neighbor.isRevealed) pending.push(neighbor);
         }
       }
     }
@@ -50,14 +50,15 @@ class Tile {
   }
 
   /** Starts game on first click, then reveals this unflagged tile. */
-  pressPrimary() {
+  async pressPrimary() {
     if (this.gameInstance.getIsGameOver() || this.isFlagged) return;
 
     this.programInstance.setFace('shocked');
     if (!this.gameInstance.getIsGameStarted()) {
-      this.gameInstance.startGame(this);
+      if (!await this.gameInstance.startGame(this)) return;
     }
     this.click();
+    this.programInstance.render();
   }
 
   /** Adds or removes flag when tile is hidden and game is active. */

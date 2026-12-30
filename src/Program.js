@@ -28,6 +28,8 @@ class Program {
     this.zoom = document.querySelector('#zoom');
     this.nightMode = document.querySelector('#night-mode');
     this.bestTimeMode = document.querySelector('#best-time-mode');
+    this.noGuessing = document.querySelector('#no-guessing');
+    this.generationStatus = document.querySelector('#generation-status');
     this.bestTimeBadge = document.querySelector('#best-time-badge');
     this.shareResult = document.querySelector('#share-result');
     this.copyResultButton = document.querySelector('#copy-result');
@@ -76,6 +78,10 @@ class Program {
       this.saveSettings();
       this.updateBestTimeBadge();
       this.updateTimer();
+    });
+    this.noGuessing.addEventListener('change', () => {
+      this.saveSettings();
+      this.newGame();
     });
     this.gameFrame.addEventListener('mousedown', event => {
       if (!event.target.closest('.cell, .face')) event.preventDefault();
@@ -197,6 +203,7 @@ class Program {
     const settings = {
       gameMode,
       bestTimeMode: this.bestTimeMode.checked,
+      noGuessing: this.noGuessing?.checked === true,
       customHeight: this.customHeight.value,
       customWidth: this.customWidth.value,
       customMines: this.customMines.value,
@@ -212,6 +219,7 @@ class Program {
       const settings = JSON.parse(localStorage.getItem(Program.settingsKey));
       if (!settings || typeof settings !== 'object') return;
       this.bestTimeMode.checked = settings.bestTimeMode === true;
+      this.noGuessing.checked = settings.noGuessing === true;
       if (Program.levels[settings.gameMode] || settings.gameMode === 'Custom') document.querySelector(`[value="${settings.gameMode}"]`).checked = true;
       [this.customHeight, this.customWidth, this.customMines].forEach((input, index) => {
         const value = [settings.customHeight, settings.customWidth, settings.customMines][index];
@@ -232,6 +240,9 @@ class Program {
 
   /** Resets timer, face, board, and counters using selected difficulty. */
   newGame() {
+    this.game?.worker?.terminate();
+    this.noGuessingEnabled = this.noGuessing.checked;
+    this.setGenerationStatus('');
     this.resultText = '';
     this.shareResult.hidden = true;
     this.shareText.hidden = true;
@@ -240,8 +251,29 @@ class Program {
     this.timerStoppedAt = null;
     this.face = 'smiley';
     this.game = new Game(this, this.minefieldHeight, this.minefieldWidth, this.mines);
+    if (this.noGuessingEnabled && typeof Worker !== 'undefined') {
+      try {
+        this.game.worker = new Worker('src/board-worker.js');
+        const game = this.game;
+        game.worker.onerror = event => { event.preventDefault(); game.workerError = true; };
+      } catch { /* Use the main-thread generator when workers are unavailable. */ }
+    }
     this.tilesToRender = null;
     this.render();
+  }
+
+  setGenerationStatus(message, delay = 0) {
+    if (this.generationStatusTimer) clearTimeout(this.generationStatusTimer);
+    this.generationStatusTimer = null;
+    if (delay) {
+      this.generationStatus.textContent = '';
+      this.generationStatusTimer = setTimeout(() => {
+        this.generationStatus.textContent = message;
+        this.generationStatusTimer = null;
+      }, delay);
+    } else {
+      this.generationStatus.textContent = message;
+    }
   }
 
   /** Renders counters, face, and only tiles whose visual state changed. */
@@ -252,21 +284,20 @@ class Program {
     this.faceImage.src = `src/res/${this.face}.png`;
     this.boardElement.style.gridTemplateColumns = `repeat(${this.minefieldWidth}, ${this.cellSize}px)`;
 
-    const tiles = [];
-    for (let row = 1; row <= this.minefieldHeight; row++) {
-      for (let column = 1; column <= this.minefieldWidth; column++) {
-        tiles.push(this.game.getBoard()[row][column]);
-      }
-    }
-
-    if (this.boardElement.childElementCount !== tiles.length) {
+    if (this.boardElement.childElementCount !== this.minefieldHeight * this.minefieldWidth) {
+      const tiles = this.game.getBoard().slice(1, -1).flatMap(row => row.slice(1, -1));
       this.boardElement.replaceChildren(...tiles.map(tile => this.createTileButton(tile)));
       this.tilesToRender = new Set();
       return;
     }
 
     if (this.tilesToRender === null) {
-      tiles.forEach((tile, index) => this.updateTileButton(this.boardElement.children[index], tile));
+      for (let row = 1; row <= this.minefieldHeight; row++) {
+        for (let column = 1; column <= this.minefieldWidth; column++) {
+          const index = (row - 1) * this.minefieldWidth + column - 1;
+          this.updateTileButton(this.boardElement.children[index], this.game.getBoard()[row][column]);
+        }
+      }
     } else {
       for (const tile of this.tilesToRender) {
         const index = (tile.row - 1) * this.minefieldWidth + tile.column - 1;
